@@ -10,6 +10,7 @@ import quizRoutes from "./routes/quizRoutes.js";
 import progressRoutes from "./routes/progressRoutes.js";
 import projectSubmissionRoutes from "./routes/projectSubmissionRoutes.js";
 import certificateRoutes from "./routes/certificateRoutes.js";
+import enrollmentRoutes from "./routes/enrollmentRoutes.js";
 import {globalErrorHandler} from "../src/errorHandlers/globalErrorhandler.js"
 import cors from "cors"
 
@@ -33,6 +34,7 @@ app.use("/api/v1/quizzes", quizRoutes)
 app.use("/api/v1/progress", progressRoutes)
 app.use("/api/v1/project-submissions", projectSubmissionRoutes)
 app.use("/api/v1/certificates", certificateRoutes)
+app.use( "/api/v1/enrollments", enrollmentRoutes );
 
 // not found route
 app.use(notFound)

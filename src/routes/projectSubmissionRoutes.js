@@ -12,9 +12,12 @@ import {
   authorizeRoles,
 } from "../middleWares/authMiddleware.js";
 
+import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
+
 const router = express.Router();
 
 router.use(protect);
+router.use(verifyEnrollment);
 
 
 // STUDENT

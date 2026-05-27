@@ -13,14 +13,21 @@ import {
   authorizeRoles,
 } from "../middleWares/authMiddleware.js";
 
+import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
+
 const router = express.Router();
 
+//protect all routes
+router.use(protect);
 
 // GET QUIZ
-router.get("/:id", protect, getQuiz);
+router.get("/:id", verifyEnrollment, getQuiz);
+
+// SUBMIT QUIZ
+router.post( "/:id/submit", authorizeRoles("student"), verifyEnrollment, submitQuiz );
 
 // PROTECTED ROUTES FOR ADMIN AND INSTRUCTOR
-router.use( protect, authorizeRoles("admin", "instructor") );
+router.use(  authorizeRoles("admin", "instructor") );
 
 // CREATE QUIZ
 router.post( "/module/:moduleId", createQuiz );
@@ -31,7 +38,5 @@ router.put( "/:id", updateQuiz );
 // DELETE QUIZ
 router.delete( "/:id", deleteQuiz );
 
-// SUBMIT QUIZ
-router.post( "/:id/submit", submitQuiz );
 
 export default router;

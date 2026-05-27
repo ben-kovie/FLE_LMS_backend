@@ -8,10 +8,12 @@ import {
 
 import { protect } from "../middleWares/authMiddleware.js";
 
+import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
+
 const router = express.Router();
 
 router.use(protect);
-
+router.use(verifyEnrollment);
 
 // MARK LESSON COMPLETE
 router.post( "/lessons/:lessonId/complete",  markLessonComplete );

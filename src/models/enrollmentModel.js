@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { systemDB } from "../utils/connectDB";
+import { systemDB } from "../utils/connectDB.js";
 
 const enrollmentSchema =
   new mongoose.Schema(
