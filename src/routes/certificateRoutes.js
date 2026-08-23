@@ -1,28 +1,35 @@
 import express from "express";
 
 import {
-  issueCertificate,
+  requestCertificate,
   getMyCertificates,
   verifyCertificate,
+  getCertificateRequests,
+  approveCertificateRequest,
+  rejectCertificateRequest,
 } from "../controllers/certificateController.js";
 
-import { protect } from "../middleWares/authMiddleware.js";
+import {
+  protect,
+  authorizeRoles,
+} from "../middleWares/authMiddleware.js";
 import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
 
 const router = express.Router();
 
-// VERIFY CERTIFICATE
+// VERIFY CERTIFICATE (public)
 router.get( "/verify/:certificateId", verifyCertificate );
 
-//protect all routes after this middleware
 router.use(protect);
-router.use(verifyEnrollment);
 
-// ISSUE CERTIFICATE
-router.post( "/course/:courseId/issue", issueCertificate );
-
-// GET MY CERTIFICATES
+// STUDENT
+router.post( "/course/:courseId/request", verifyEnrollment, requestCertificate );
 router.get( "/my-certificates", getMyCertificates );
 
+// ADMIN / INSTRUCTOR
+router.use(authorizeRoles("admin", "instructor"));
+router.get( "/requests", getCertificateRequests );
+router.patch( "/requests/:id/approve", approveCertificateRequest );
+router.patch( "/requests/:id/reject", rejectCertificateRequest );
 
 export default router;

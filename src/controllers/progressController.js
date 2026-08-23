@@ -7,6 +7,8 @@ import Quiz from "../models/quizModel.js";
 import ApiError from "../errorHandlers/ApiError.js";
 import asyncWrapper from "../errorHandlers/asyncWrapper.js";
 
+import { containsId, recalculateProgress } from "../utils/progressUtils.js";
+
 
 // CREATE OR GET PROGRESS
 const getOrCreateProgress =
@@ -59,10 +61,10 @@ export const markLessonComplete =
         course._id
       );
 
-    const alreadyCompleted =
-      progress.completedLessons.includes(
-        lesson._id
-      );
+    const alreadyCompleted = containsId(
+      progress.completedLessons,
+      lesson._id
+    );
 
     if (!alreadyCompleted) {
       progress.completedLessons.push(
@@ -73,7 +75,7 @@ export const markLessonComplete =
     progress.lastAccessedLesson =
       lesson._id;
 
-    await calculateProgress(
+    await recalculateProgress(
       progress,
       course._id
     );
@@ -118,10 +120,10 @@ export const markQuizPassed =
         course._id
       );
 
-    const alreadyPassed =
-      progress.passedQuizzes.includes(
-        quiz._id
-      );
+    const alreadyPassed = containsId(
+      progress.passedQuizzes,
+      quiz._id
+    );
 
     if (!alreadyPassed) {
       progress.passedQuizzes.push(
@@ -129,27 +131,7 @@ export const markQuizPassed =
       );
     }
 
-    const moduleLessonsCompleted =
-      module.lessons.every((lessonId) =>
-        progress.completedLessons.includes(
-          lessonId
-        )
-      );
-
-    if (moduleLessonsCompleted) {
-      const moduleAlreadyCompleted =
-        progress.completedModules.includes(
-          module._id
-        );
-
-      if (!moduleAlreadyCompleted) {
-        progress.completedModules.push(
-          module._id
-        );
-      }
-    }
-
-    await calculateProgress(
+    await recalculateProgress(
       progress,
       course._id
     );
@@ -173,13 +155,7 @@ export const getCourseProgress =
       await Progress.findOne({
         student: req.user._id,
         course: courseId,
-      })
-        .populate("completedLessons")
-        .populate("completedModules")
-        .populate("passedQuizzes")
-        .populate(
-          "lastAccessedLesson"
-        );
+      });
 
     if (!progress) {
       throw new ApiError(
@@ -188,41 +164,25 @@ export const getCourseProgress =
       );
     }
 
+    // Self-heal: recompute from scratch on every read so any progress
+    // record saved by older, buggy logic (or created out of order) always
+    // reflects the correct state, not just newly-recorded activity.
+    await recalculateProgress(
+      progress,
+      courseId
+    );
+
+    await progress.save();
+
+    await progress.populate([
+      "completedLessons",
+      "completedModules",
+      "passedQuizzes",
+      "lastAccessedLesson",
+    ]);
+
     res.status(200).json({
       success: true,
       progress,
     });
   });
-
-
-// CALCULATE PROGRESS
-const calculateProgress = async (
-  progress,
-  courseId
-) => {
-  const modules = await Module.find({
-    course: courseId,
-  });
-
-  const totalModules = modules.length;
-
-  if (totalModules === 0) {
-    progress.completionPercentage = 0;
-    return;
-  }
-
-  const completedModules =
-    progress.completedModules.length;
-
-  const percentage = Math.round(
-    (completedModules / totalModules) *
-      100
-  );
-
-  progress.completionPercentage =
-    percentage;
-
-  if (percentage === 100) {
-    progress.isCourseCompleted = true;
-  }
-};

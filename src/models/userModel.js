@@ -32,6 +32,21 @@ const UserSchema = new mongoose.Schema(
       enum: ["student", "admin", "instructor"],
       default: "student",
     },
+
+  bio: {
+    type: String,
+    default: "",
+  },
+
+  phone: {
+    type: String,
+    default: "",
+  },
+
+  avatar: {
+    type: String,
+    default: "",
+  },
  
   password: {
     type: String,

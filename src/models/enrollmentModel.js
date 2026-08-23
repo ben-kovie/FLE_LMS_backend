@@ -32,6 +32,17 @@ const enrollmentSchema =
         ],
         default: "active",
       },
+
+      amountPaid: {
+        type: Number,
+        default: 0,
+      },
+
+      paymentStatus: {
+        type: String,
+        enum: ["paid", "refunded"],
+        default: "paid",
+      },
     },
     {
       timestamps: true,

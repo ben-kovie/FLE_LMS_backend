@@ -43,6 +43,11 @@ const quizSchema = new mongoose.Schema(
       default: 70,
     },
 
+    isPublished: {
+      type: Boolean,
+      default: false,
+    },
+
     questions: [questionSchema],
   },
   {

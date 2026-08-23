@@ -20,6 +20,23 @@ const courseSchema = new mongoose.Schema(
       default: "",
     },
 
+    category: {
+      type: String,
+      default: "",
+    },
+
+    level: {
+      type: String,
+      enum: ["beginner", "intermediate", "advanced"],
+      default: "beginner",
+    },
+
+    price: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     instructor: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -43,6 +60,23 @@ const courseSchema = new mongoose.Schema(
     isPublished: {
       type: Boolean,
       default: false,
+    },
+
+    reviewStatus: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+    },
+
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    reviewedAt: {
+      type: Date,
+      default: null,
     },
   },
   {

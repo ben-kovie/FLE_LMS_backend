@@ -13,7 +13,7 @@ import {
   authorizeRoles,
 } from "../middleWares/authMiddleware.js";
 
-import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
+import { verifyLessonEnrollment } from "../middleWares/enrollmentMiddleware.js";
 
 const router = express.Router();
 
@@ -23,7 +23,7 @@ router.get( "/module/:moduleId", getModuleLessons );
 
 
 // GET SINGLE LESSON
-router.get("/:id", getSingleLesson, verifyEnrollment );
+router.get( "/:id", protect, verifyLessonEnrollment, getSingleLesson );
 
 
 // PROTECTED ROUTES FOR ADMIN AND INSTRUCTOR

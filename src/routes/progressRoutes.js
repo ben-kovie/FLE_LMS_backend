@@ -8,20 +8,23 @@ import {
 
 import { protect } from "../middleWares/authMiddleware.js";
 
-import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
+import {
+  verifyEnrollment,
+  verifyLessonEnrollmentByLessonId,
+  verifyQuizEnrollmentByQuizId,
+} from "../middleWares/enrollmentMiddleware.js";
 
 const router = express.Router();
 
 router.use(protect);
-router.use(verifyEnrollment);
 
 // MARK LESSON COMPLETE
-router.post( "/lessons/:lessonId/complete",  markLessonComplete );
+router.post( "/lessons/:lessonId/complete", verifyLessonEnrollmentByLessonId, markLessonComplete );
 
 // MARK QUIZ PASSED
-router.post( "/quizzes/:quizId/pass", markQuizPassed );
+router.post( "/quizzes/:quizId/pass", verifyQuizEnrollmentByQuizId, markQuizPassed );
 
 // GET COURSE PROGRESS
-router.get( "/course/:courseId", getCourseProgress );
+router.get( "/course/:courseId", verifyEnrollment, getCourseProgress );
 
 export default router;

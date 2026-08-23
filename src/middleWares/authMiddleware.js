@@ -14,10 +14,23 @@ export const protect = asyncWrapper(
 
     if (!token) { throw new ApiError( 401, "Not authorized, no token" ); }
 
-    const decoded = jwt.verify( token, process.env.JWT_SECRET );
+    let decoded;
+    try {
+      decoded = jwt.verify( token, process.env.JWT_SECRET );
+    } catch (err) {
+      if (err.name === "TokenExpiredError") {
+        throw new ApiError( 401, "Session expired. Please log in again." );
+      }
+      throw new ApiError( 401, "Invalid token. Please log in again." );
+    }
+
     const user = await User.findById(  decoded.id ).select("-password");
 
     if (!user) { throw new ApiError( 401, "User not found"  );
+    }
+
+    if (!user.isActive) {
+      throw new ApiError( 401, "Your account has been deactivated. Please contact an admin." );
     }
 
     req.user = user;

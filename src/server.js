@@ -1,9 +1,7 @@
-import dotenv from "dotenv"
+import "./config/loadEnv.js"
 import http from "http"
 import app from "./app.js"
 import {connnectDB} from "./utils/connectDB.js"
-
-dotenv.config({path:"./src/config/.env"})
 
 const port = process.env.PORT || 5000
 

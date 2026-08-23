@@ -1,10 +1,14 @@
 import Quiz from "../models/quizModel.js";
 import Module from "../models/modulesModel.js";
 import QuizAttempt from "../models/quizAttemptModel.js";
+import Course from "../models/courseModel.js";
+import Progress from "../models/progressModel.js";
 
 import ApiError from "../errorHandlers/ApiError.js";
 
 import asyncWrapper from "../errorHandlers/asyncWrapper.js";
+
+import { containsId, recalculateProgress } from "../utils/progressUtils.js";
 
 
 // CREATE QUIZ
@@ -14,6 +18,7 @@ export const createQuiz = asyncWrapper(
       title,
       passPercentage,
       questions,
+      isPublished,
     } = req.body;
 
     const { moduleId } = req.params;
@@ -40,6 +45,7 @@ export const createQuiz = asyncWrapper(
       title,
       passPercentage,
       questions,
+      isPublished: isPublished || false,
       module: moduleId,
     });
 
@@ -50,6 +56,75 @@ export const createQuiz = asyncWrapper(
     res.status(201).json({
       success: true,
       message: "Quiz created",
+      quiz,
+    });
+  }
+);
+
+
+// GET QUIZZES FOR INSTRUCTOR (across all their courses)
+export const getInstructorQuizzes = asyncWrapper(
+  async (req, res) => {
+    const courses = await Course.find({ instructor: req.user._id });
+    const courseIds = courses.map((c) => c._id);
+    const titleByCourse = {};
+    courses.forEach((c) => {
+      titleByCourse[c._id.toString()] = c.title;
+    });
+
+    const modules = await Module.find({ course: { $in: courseIds } });
+    const moduleIds = modules.map((m) => m._id);
+    const courseByModule = {};
+    modules.forEach((m) => {
+      courseByModule[m._id.toString()] = m.course.toString();
+    });
+
+    const quizzes = await Quiz.find({ module: { $in: moduleIds } });
+    const quizIds = quizzes.map((q) => q._id);
+
+    const attemptCounts = await QuizAttempt.aggregate([
+      { $match: { quiz: { $in: quizIds } } },
+      { $group: { _id: "$quiz", count: { $sum: 1 } } },
+    ]);
+    const attemptsByQuiz = {};
+    attemptCounts.forEach((a) => {
+      attemptsByQuiz[a._id.toString()] = a.count;
+    });
+
+    const enriched = quizzes.map((q) => {
+      const courseId = courseByModule[q.module.toString()];
+      return {
+        _id: q._id,
+        title: q.title,
+        passPercentage: q.passPercentage,
+        isPublished: q.isPublished,
+        questionsCount: q.questions.length,
+        attempts: attemptsByQuiz[q._id.toString()] || 0,
+        courseTitle: titleByCourse[courseId],
+        courseId,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      count: enriched.length,
+      quizzes: enriched,
+    });
+  }
+);
+
+
+// GET QUIZ (INSTRUCTOR MANAGEMENT VIEW - includes correct answers)
+export const getQuizForInstructor = asyncWrapper(
+  async (req, res) => {
+    const quiz = await Quiz.findById(req.params.id);
+
+    if (!quiz) {
+      throw new ApiError(404, "Quiz not found");
+    }
+
+    res.status(200).json({
+      success: true,
       quiz,
     });
   }
@@ -116,6 +191,10 @@ export const updateQuiz = asyncWrapper(
     quiz.questions =
       req.body.questions ||
       quiz.questions;
+
+    if (req.body.isPublished !== undefined) {
+      quiz.isPublished = req.body.isPublished;
+    }
 
     await quiz.save();
 
@@ -255,10 +334,10 @@ export const submitQuiz = asyncWrapper(
           });
       }
 
-      const alreadyPassed =
-        progress.passedQuizzes.includes(
-          quiz._id
-        );
+      const alreadyPassed = containsId(
+        progress.passedQuizzes,
+        quiz._id
+      );
 
       if (!alreadyPassed) {
         progress.passedQuizzes.push(
@@ -266,50 +345,10 @@ export const submitQuiz = asyncWrapper(
         );
       }
 
-      const moduleLessonsCompleted =
-        module.lessons.every(
-          (lessonId) =>
-            progress.completedLessons.includes(
-              lessonId
-            )
-        );
-
-      if (moduleLessonsCompleted) {
-        const moduleAlreadyCompleted =
-          progress.completedModules.includes(
-            module._id
-          );
-
-        if (
-          !moduleAlreadyCompleted
-        ) {
-          progress.completedModules.push(
-            module._id
-          );
-        }
-      }
-
-      const modules =
-        await Module.find({
-          course: course._id,
-        });
-
-      const percentage =
-        Math.round(
-          (progress
-            .completedModules
-            .length /
-            modules.length) *
-            100
-        );
-
-      progress.completionPercentage =
-        percentage;
-
-      if (percentage === 100) {
-        progress.isCourseCompleted =
-          true;
-      }
+      await recalculateProgress(
+        progress,
+        course._id
+      );
 
       await progress.save();
     }

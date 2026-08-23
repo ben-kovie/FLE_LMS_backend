@@ -17,12 +17,11 @@ import { verifyEnrollment } from "../middleWares/enrollmentMiddleware.js";
 const router = express.Router();
 
 router.use(protect);
-router.use(verifyEnrollment);
 
 
 // STUDENT
-router.post( "/course/:courseId", authorizeRoles("student"), submitProject );
-router.get( "/course/:courseId/me", authorizeRoles("student"), getMySubmission );
+router.post( "/course/:courseId", authorizeRoles("student"), verifyEnrollment, submitProject );
+router.get( "/course/:courseId/me", authorizeRoles("student"), verifyEnrollment, getMySubmission );
 
 // ADMIN / INSTRUCTOR
 router.get( "/", authorizeRoles("admin", "instructor" ), getAllSubmissions );

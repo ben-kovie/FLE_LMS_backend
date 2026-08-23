@@ -3,6 +3,7 @@ import express from "express";
 import {
   createCourse,
   getCourses,
+  getMyCourses,
   getSingleCourse,
   updateCourse,
   deleteCourse,
@@ -19,6 +20,10 @@ const router = express.Router();
 
 // PUBLIC
 router.get("/", getCourses);
+
+// ADMIN / INSTRUCTOR (must come before "/:id" so "my-courses" isn't read as an id)
+router.get("/my-courses", protect, authorizeRoles("admin", "instructor"), getMyCourses);
+
 router.get("/:id", getSingleCourse);
 
 // ADMIN / INSTRUCTOR

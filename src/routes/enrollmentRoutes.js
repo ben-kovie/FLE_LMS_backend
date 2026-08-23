@@ -4,6 +4,7 @@ import {
   enrollInCourse,
   getMyEnrollments,
   getCourseEnrollments,
+  getAllInstructorStudents,
   cancelEnrollment,
 } from "../controllers/enrollmentController.js";
 
@@ -18,6 +19,7 @@ const router = express.Router();
 router.use(protect);
 
 // ADMIN / INSTRUCTOR
+router.get( "/students", authorizeRoles( "admin", "instructor"), getAllInstructorStudents );
 router.get( "/course/:courseId", authorizeRoles(  "admin", "instructor"), getCourseEnrollments );
 
 //protect student routes

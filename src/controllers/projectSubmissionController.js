@@ -1,6 +1,7 @@
 import ProjectSubmission from "../models/projectSubmissionModel.js";
 
 import Progress from "../models/progressModel.js";
+import Course from "../models/courseModel.js";
 
 import ApiError from "../errorHandlers/ApiError.js";
 
@@ -99,13 +100,26 @@ export const getMySubmission =
 
 
 // GET ALL SUBMISSIONS
+// Instructors only see submissions for their own courses; admins see
+// everything. Optional ?status=pending|approved|rejected filter.
 export const getAllSubmissions =
   asyncWrapper(async (req, res) => {
+    const filter = {};
+
+    if (req.user.role === "instructor") {
+      const courses = await Course.find({ instructor: req.user._id }).select("_id");
+      filter.course = { $in: courses.map((c) => c._id) };
+    }
+
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
     const submissions =
-      await ProjectSubmission.find()
+      await ProjectSubmission.find(filter)
         .populate(
           "student",
-          "fullName email"
+          "firstName lastName email"
         )
         .populate(
           "course",
@@ -113,8 +127,9 @@ export const getAllSubmissions =
         )
         .populate(
           "reviewedBy",
-          "fullName"
-        );
+          "firstName lastName"
+        )
+        .sort({ createdAt: -1 });
 
     res.status(200).json({
       success: true,

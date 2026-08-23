@@ -2,6 +2,7 @@ import Course from "../models/courseModel.js";
 import ApiError from "../errorHandlers/ApiError.js";
 import asyncWrapper from "../errorHandlers/asyncWrapper.js";
 import User from "../models/userModel.js";
+import { cascadeDeleteCourse } from "../utils/cascadeDeleteCourse.js";
 
 
 // CREATE COURSE
@@ -11,12 +12,18 @@ export const createCourse = asyncWrapper(
       title,
       description,
       thumbnail,
+      category,
+      level,
+      price,
     } = req.body;
 
     const course = await Course.create({
       title,
       description,
       thumbnail,
+      category,
+      level,
+      price,
       instructor: req.user._id,
     });
 
@@ -29,10 +36,27 @@ export const createCourse = asyncWrapper(
 );
 
 
+// GET MY COURSES (instructor's own courses, published or draft)
+export const getMyCourses = asyncWrapper(
+  async (req, res) => {
+    const courses = await Course.find({
+      instructor: req.user._id,
+    }).populate("modules");
+
+    res.status(200).json({
+      success: true,
+      count: courses.length,
+      courses,
+    });
+  }
+);
+
+
 // GET ALL COURSES
+// GET ALL COURSES (public - published only)
 export const getCourses = asyncWrapper(
   async (req, res) => {
-    const courses = await Course.find()
+    const courses = await Course.find({ isPublished: true, reviewStatus: "approved" })
       .populate("instructor", "firstName lastName email")
       .populate("modules");
 
@@ -57,9 +81,10 @@ export const getSingleCourse =
       )
       .populate({
         path: "modules",
-        populate: {
-          path: "lessons",
-        },
+        populate: [
+          { path: "lessons" },
+          { path: "quiz", select: "title passPercentage" },
+        ],
       });
 
     if (!course) {
@@ -101,6 +126,18 @@ export const updateCourse =
       req.body.thumbnail ||
       course.thumbnail;
 
+    course.category =
+      req.body.category ??
+      course.category;
+
+    course.level =
+      req.body.level ||
+      course.level;
+
+    course.price =
+      req.body.price ??
+      course.price;
+
     await course.save();
 
     res.status(200).json({
@@ -125,18 +162,19 @@ export const deleteCourse =
       );
     }
 
+    await cascadeDeleteCourse(course._id);
     await course.deleteOne();
 
     res.status(200).json({
       success: true,
-      message: "Course deleted",
+      message: "Course and all related data deleted",
     });
   });
 
 
-// PUBLISH COURSE
+// PUBLISH / UNPUBLISH COURSE (toggle)
 export const publishCourse =
-  asyncWrapper(async (req, res) => {
+  asyncWrapper(async (req, res, next) => {
     const course = await Course.findById(
       req.params.id
     );
@@ -148,13 +186,19 @@ export const publishCourse =
       );
     }
 
-    course.isPublished = true;
+    if (!course.isPublished && course.reviewStatus !== "approved") {
+      return next(
+        new ApiError(400, "This course must be approved by an admin before it can be published")
+      );
+    }
+
+    course.isPublished = !course.isPublished;
 
     await course.save();
 
     res.status(200).json({
       success: true,
-      message: "Course published",
+      message: course.isPublished ? "Course published" : "Course unpublished",
       course,
     });
   });
